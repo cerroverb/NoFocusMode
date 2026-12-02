@@ -39,7 +39,7 @@ local WYVERNS_FIRE_CAMERA = 2
 local WYVERNS_FIRE_STICK = 3
 
 local settings = {
-    log_state = false,
+    log_state = true, -- false in releases
     focus_strike_only = true,
     no_aim_turning = true,
     wounds_only_while_focus_held = true,
@@ -348,6 +348,10 @@ end, function(retval)
     local input = controller:get_MergedVirtualInput()
     local focus_key = input:getKey(PAD_KEY_FOCUS)
     focus_button_held = focus_key:get_On()
+    if input:getKey(PAD_KEY_FOCUS_STRIKE):get_OnTrigger() then
+        log_line(string.format("toggle test: frame %d R1 pressed, focus_button=%s, action %s", input_frame,
+            tostring(focus_button_held), current_action_name(hunter)))
+    end
 
     track_strike_action(hunter)
     if settings.wyverns_fire_mode == WYVERNS_FIRE_STICK and is_wyverns_fire(hunter) then
@@ -376,6 +380,22 @@ end, function(retval)
         hold_focus_for_strike(hunter, focus_key, input:getKey(strike.key_index), controller)
     else
         focus_key:clear()
+    end
+    return retval
+end)
+
+-- Toggle test: the game keeps the latched Focus Mode of its Toggle setting in _ToggleAimPad.
+local master_controller_entity = nil
+local last_toggle_aim_pad = nil
+
+sdk.hook(sdk.find_type_definition("app.cMasterPlayerControllerEntity"):get_method("updateAimCommand"), function(args)
+    master_controller_entity = sdk.to_managed_object(args[2])
+end, function(retval)
+    local toggle_aim_pad = master_controller_entity and master_controller_entity:get_field("_ToggleAimPad")
+    master_controller_entity = nil
+    if toggle_aim_pad ~= last_toggle_aim_pad then
+        log_line(string.format("toggle test: frame %d _ToggleAimPad=%s", input_frame, tostring(toggle_aim_pad)))
+        last_toggle_aim_pad = toggle_aim_pad
     end
     return retval
 end)
