@@ -5,7 +5,7 @@
 -- reticle stays hidden. Focus button + R1 still performs a Focus Strike, turned only the way a normal
 -- attack turns, never towards the camera. R1 on its own keeps its normal use, unless "R1 alone does
 -- the Focus Strike" is on, in which case R1 alone strikes and no longer sheathes.
--- Monster wounds are highlighted while the focus button is held.
+-- Monster wounds are highlighted while the focus button is held, or always with "Always show wounds" on.
 -- With an Insect Glaive, focus button + B during the charged attack with all three extracts still
 -- does the Rising Spiral Slash.
 -- The Gunlance's Wyvern's Fire can be aimed upwards again, as in earlier games, without holding L2:
@@ -24,7 +24,8 @@
 -- Reading keys follows getKey() on the command controller's merged input in DerKleineLi's MHWs-MIGGA
 -- (Kinsect_dont_come_back.lua): https://github.com/DerKleineLi/MHWs-MIGGA
 -- The wound highlight follows kmy0's HudController (hud/hook/options/scar.lua), which sets
--- app.cEnemyLoopEffectHighlight._IsAim from a hook on isActivate(), and hiding the reticle follows its
+-- app.cEnemyLoopEffectHighlight._IsAim from a hook on isActivate() (its "Always Display Wounds" sets it
+-- to true), and hiding the reticle follows its
 -- slinger_reticle element (findDisplayControl, _TargetControl, set_ForceInvisible):
 -- https://github.com/kmy0/HudController
 -- The game's Focus Strike command (app.PlayerCommand.TYPE AIM_SP_B) and app.PlayerUtil.checkCommandResult
@@ -43,6 +44,7 @@ local settings = {
     focus_strike_only = true,
     no_aim_turning = true,
     wounds_only_while_focus_held = true,
+    wounds_always_visible = false,
     hide_focus_reticle = true,
     no_target_pull = true,
     no_strike_turn_to_camera = true,
@@ -549,9 +551,17 @@ sdk.hook(sdk.find_type_definition("app.cEnemyLoopEffectHighlight"):get_method("i
 end, function(retval)
     local effect = highlight_effect
     highlight_effect = nil
-    if not settings.wounds_only_while_focus_held or not effect then return retval end
-    effect._IsAim = focus_button_held
-    return sdk.to_ptr(focus_button_held and 1 or 0)
+    if not effect then return retval end
+    local show
+    if settings.wounds_always_visible then
+        show = true
+    elseif settings.wounds_only_while_focus_held then
+        show = focus_button_held
+    else
+        return retval
+    end
+    effect._IsAim = show
+    return sdk.to_ptr(show and 1 or 0)
 end)
 
 local last_state = {}
@@ -607,6 +617,7 @@ re.on_draw_ui(function()
     setting_checkbox("L2 alone does nothing, L2 + R1 does a Focus Strike (melee, weapon drawn)", "focus_strike_only")
     setting_checkbox("No turning towards the camera (melee)", "no_aim_turning")
     setting_checkbox("Show wounds only while L2 is held", "wounds_only_while_focus_held")
+    setting_checkbox("Always show wounds (overrides the L2 rule)", "wounds_always_visible")
     setting_checkbox("Hide the focus reticle (melee, weapon drawn)", "hide_focus_reticle")
     setting_checkbox("No pull towards the target on Focus Strikes (melee)", "no_target_pull")
     setting_checkbox("Focus Strikes go where the hunter faces, not the camera (Sword and Shield, Hammer, Hunting Horn, Lance, Gunlance)", "no_strike_turn_to_camera")
