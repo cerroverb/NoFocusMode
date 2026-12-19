@@ -37,7 +37,7 @@ local CONFIG_PATH = "NoFocusMode.json"
 local WYVERNS_FIRE_MODES = {
     en = { "Off, fires straight ahead", "Camera turns behind the hunter, Focus Mode held for the player",
         "Left stick tilts the gun up and down, no Focus Mode" },
-    ja = { "オフ、正面に撃つ", "カメラがハンターの後ろに回り、集中モードを代わりに保持",
+    ja = { "オフ、正面に撃つ", "カメラがハンターの後ろに回り、集中モードを自動で保持",
         "左スティックで砲身を上下に傾ける、集中モードなし" },
 }
 local WYVERNS_FIRE_CAMERA = 2
