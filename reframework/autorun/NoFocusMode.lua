@@ -34,8 +34,12 @@
 local CONFIG_PATH = "NoFocusMode.json"
 
 -- How the Gunlance's Wyvern's Fire is aimed, an index into WYVERNS_FIRE_MODES.
-local WYVERNS_FIRE_MODES = { "Off, fires straight ahead", "Camera turns behind the hunter, Focus Mode held for the player",
-    "Left stick tilts the gun up and down, no Focus Mode" }
+local WYVERNS_FIRE_MODES = {
+    en = { "Off, fires straight ahead", "Camera turns behind the hunter, Focus Mode held for the player",
+        "Left stick tilts the gun up and down, no Focus Mode" },
+    ja = { "オフ、正面に撃つ", "カメラがハンターの後ろに回り、集中モードを代わりに保持",
+        "左スティックで砲身を上下に傾ける、集中モードなし" },
+}
 local WYVERNS_FIRE_CAMERA = 2
 local WYVERNS_FIRE_STICK = 3
 
@@ -51,6 +55,41 @@ local settings = {
     rising_spiral_slash = true,
     strike_on_r1_alone = false,
     wyverns_fire_mode = WYVERNS_FIRE_STICK,
+    language = 1,
+}
+
+-- Menu language, an index into LANGUAGES. Auto follows the game's text language.
+local LANGUAGES = { "Auto (game language) / 自動（ゲームの言語）", "English", "日本語" }
+local LANGUAGE_AUTO, LANGUAGE_JAPANESE = 1, 3
+-- via.Language
+local GAME_LANGUAGE_JAPANESE = 0
+local TEXT = {
+    en = {
+        focus_strike_only = "L2 alone does nothing, L2 + R1 does a Focus Strike (melee, weapon drawn)",
+        no_aim_turning = "No turning towards the camera (melee)",
+        wounds_only_while_focus_held = "Show wounds only while L2 is held",
+        wounds_always_visible = "Always show wounds (overrides the L2 rule)",
+        hide_focus_reticle = "Hide the focus reticle (melee, weapon drawn)",
+        no_target_pull = "No pull towards the target on Focus Strikes (melee)",
+        no_strike_turn_to_camera = "Focus Strikes go where the hunter faces, not the camera (Sword and Shield, Hammer, Hunting Horn, Lance, Gunlance)",
+        rising_spiral_slash = "L2 + B does the Rising Spiral Slash (Insect Glaive charged attack, three extracts)",
+        wyverns_fire_mode = "Wyvern's Fire aiming (Gunlance)",
+        strike_on_r1_alone = "R1 alone does the Focus Strike, R1 no longer sheathes (melee, weapon drawn)",
+        log_state = "Log focus state (applies after Reset scripts)",
+    },
+    ja = {
+        focus_strike_only = "L2単体では何もしない、L2 + R1で集中弱点攻撃（近接武器、抜刀中）",
+        no_aim_turning = "カメラ方向への旋回なし（近接武器）",
+        wounds_only_while_focus_held = "傷口はL2を押している間だけ表示",
+        wounds_always_visible = "傷口を常に表示（L2の設定より優先）",
+        hide_focus_reticle = "集中モードの照準を非表示（近接武器、抜刀中）",
+        no_target_pull = "集中弱点攻撃でターゲットに引き寄せられない（近接武器）",
+        no_strike_turn_to_camera = "集中弱点攻撃をカメラではなくハンターの向いている方向に出す（片手剣、ハンマー、狩猟笛、ランス、ガンランス）",
+        rising_spiral_slash = "L2 + Bで飛天螺旋斬（操虫棍の溜め攻撃中、強化エキス3色）",
+        wyverns_fire_mode = "竜撃砲の狙い方（ガンランス）",
+        strike_on_r1_alone = "R1単体で集中弱点攻撃、R1で納刀しなくなる（近接武器、抜刀中）",
+        log_state = "集中状態をログに記録（スクリプトのリセット後に反映）",
+    },
 }
 
 -- app.WeaponDef.TYPE: LONG_SWORD = 0 through ROD = 10 are melee. BOW, HEAVY_BOWGUN and LIGHT_BOWGUN follow.
@@ -603,32 +642,52 @@ if settings.log_state then
     end)
 end
 
-local function setting_checkbox(label, key)
-    local changed, value = imgui.checkbox(label, settings[key])
-    if changed then
-        settings[key] = value
-        json.dump_file(CONFIG_PATH, settings)
-        log_line(string.format("setting %s=%s", key, tostring(value)))
+-- REFramework's default font, loaded with every character up to U+FFFF so Japanese shows.
+local MENU_FONT = imgui.load_font(nil, imgui.get_default_font_size(), { 0x1, 0xFFFF, 0 })
+
+local function save_setting(key, value)
+    settings[key] = value
+    json.dump_file(CONFIG_PATH, settings)
+    log_line(string.format("setting %s=%s", key, tostring(value)))
+end
+
+local function menu_language()
+    if settings.language ~= LANGUAGE_AUTO then
+        return settings.language == LANGUAGE_JAPANESE and "ja" or "en"
     end
+    local gui = sdk.get_native_singleton("via.gui.GUISystem")
+    local language = sdk.call_native_func(gui, sdk.find_type_definition("via.gui.GUISystem"), "get_MessageLanguage")
+    return language == GAME_LANGUAGE_JAPANESE and "ja" or "en"
+end
+
+local function setting_checkbox(text, key)
+    local changed, value = imgui.checkbox(text[key], settings[key])
+    if changed then save_setting(key, value) end
+end
+
+local function draw_settings()
+    local changed, value = imgui.combo("Language / 言語", settings.language, LANGUAGES)
+    if changed then save_setting("language", value) end
+    local lang = menu_language()
+    local text = TEXT[lang]
+    setting_checkbox(text, "focus_strike_only")
+    setting_checkbox(text, "no_aim_turning")
+    setting_checkbox(text, "wounds_only_while_focus_held")
+    setting_checkbox(text, "wounds_always_visible")
+    setting_checkbox(text, "hide_focus_reticle")
+    setting_checkbox(text, "no_target_pull")
+    setting_checkbox(text, "no_strike_turn_to_camera")
+    setting_checkbox(text, "rising_spiral_slash")
+    changed, value = imgui.combo(text.wyverns_fire_mode, settings.wyverns_fire_mode, WYVERNS_FIRE_MODES[lang])
+    if changed then save_setting("wyverns_fire_mode", value) end
+    setting_checkbox(text, "strike_on_r1_alone")
+    setting_checkbox(text, "log_state")
 end
 
 re.on_draw_ui(function()
     if not imgui.tree_node("No Focus Mode") then return end
-    setting_checkbox("L2 alone does nothing, L2 + R1 does a Focus Strike (melee, weapon drawn)", "focus_strike_only")
-    setting_checkbox("No turning towards the camera (melee)", "no_aim_turning")
-    setting_checkbox("Show wounds only while L2 is held", "wounds_only_while_focus_held")
-    setting_checkbox("Always show wounds (overrides the L2 rule)", "wounds_always_visible")
-    setting_checkbox("Hide the focus reticle (melee, weapon drawn)", "hide_focus_reticle")
-    setting_checkbox("No pull towards the target on Focus Strikes (melee)", "no_target_pull")
-    setting_checkbox("Focus Strikes go where the hunter faces, not the camera (Sword and Shield, Hammer, Hunting Horn, Lance, Gunlance)", "no_strike_turn_to_camera")
-    setting_checkbox("L2 + B does the Rising Spiral Slash (Insect Glaive charged attack, three extracts)", "rising_spiral_slash")
-    local changed, mode = imgui.combo("Wyvern's Fire aiming (Gunlance)", settings.wyverns_fire_mode, WYVERNS_FIRE_MODES)
-    if changed then
-        settings.wyverns_fire_mode = mode
-        json.dump_file(CONFIG_PATH, settings)
-        log_line("setting wyverns_fire_mode=" .. mode)
-    end
-    setting_checkbox("R1 alone does the Focus Strike, R1 no longer sheathes (melee, weapon drawn)", "strike_on_r1_alone")
-    setting_checkbox("Log focus state (applies after Reset scripts)", "log_state")
+    imgui.push_font(MENU_FONT)
+    draw_settings()
+    imgui.pop_font()
     imgui.tree_pop()
 end)
