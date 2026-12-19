@@ -13,6 +13,7 @@
 -- turns behind the hunter when it starts and the blast follows the camera.
 -- Ranged weapons and a sheathed weapon keep the game's behavior.
 -- Switches are in the REFramework menu under "No Focus Mode" and are saved to reframework/data/NoFocusMode.json.
+-- "Mod enabled" turns the whole mod off without removing it, for comparing with the unmodded game.
 -- With "Log focus state" on, Focus Strike presses, actions and focus state are written to
 -- re2_framework_log.txt. Logging is off by default, and its hook is only installed when it is on at
 -- script load.
@@ -44,6 +45,7 @@ local WYVERNS_FIRE_CAMERA = 2
 local WYVERNS_FIRE_STICK = 3
 
 local settings = {
+    enabled = true,
     log_state = false,
     focus_strike_only = true,
     no_aim_turning = true,
@@ -65,6 +67,7 @@ local LANGUAGE_AUTO, LANGUAGE_JAPANESE = 1, 3
 local GAME_LANGUAGE_JAPANESE = 0
 local TEXT = {
     en = {
+        enabled = "Mod enabled (off: the game behaves as without the mod)",
         focus_strike_only = "L2 alone does nothing, L2 + R1 does a Focus Strike (melee, weapon drawn)",
         no_aim_turning = "No turning towards the camera (melee)",
         wounds_only_while_focus_held = "Show wounds only while L2 is held",
@@ -78,6 +81,7 @@ local TEXT = {
         log_state = "Log focus state (applies after Reset scripts)",
     },
     ja = {
+        enabled = "MODを有効にする（オフ：MODなしと同じ動作）",
         focus_strike_only = "L2単体では何もしない、L2 + R1で集中弱点攻撃（近接武器、抜刀中）",
         no_aim_turning = "カメラ方向への旋回なし（近接武器）",
         wounds_only_while_focus_held = "傷口はL2を押している間だけ表示",
@@ -166,8 +170,9 @@ local hide_focus_reticle_now = false
 -- The master's Gunlance action on the previous frame, to tell a second Wyvern's Fire shot from a new one.
 local master_gunlance_action = nil
 
+-- With the mod switched off no hunter counts as the master, so every hook leaves the game alone.
 re.on_frame(function()
-    local master = get_master_hunter()
+    local master = settings.enabled and get_master_hunter() or nil
     master_hunter_address = master and master:get_address() or nil
     master_gunlance_action = master and master:get_WeaponType() == GUNLANCE and current_action_name(master) or nil
     local melee_drawn = master ~= nil and is_melee(master) and not is_camera_aimed_wyverns_fire(master) and master:get_IsWeaponOn()
@@ -590,7 +595,7 @@ sdk.hook(sdk.find_type_definition("app.cEnemyLoopEffectHighlight"):get_method("i
 end, function(retval)
     local effect = highlight_effect
     highlight_effect = nil
-    if not effect then return retval end
+    if not effect or not settings.enabled then return retval end
     local show
     if settings.wounds_always_visible then
         show = true
@@ -670,6 +675,13 @@ local function draw_settings()
     if changed then save_setting("language", value) end
     local lang = menu_language()
     local text = TEXT[lang]
+    changed, value = imgui.checkbox(text.enabled, settings.enabled)
+    if changed then
+        save_setting("enabled", value)
+        reset_strike()
+    end
+    -- The other switches do nothing while the mod is off, so they are not shown.
+    if not settings.enabled then return end
     setting_checkbox(text, "focus_strike_only")
     setting_checkbox(text, "no_aim_turning")
     setting_checkbox(text, "wounds_only_while_focus_held")
